@@ -8,6 +8,10 @@
 - **Windows Git Bash tasks now run.** With `PI_BG_SHELL=bash` on Windows the command travels in a `<id>.runner.sh` wrapper script invoked as `<bash.exe> -- <C:/path/runner.sh>` instead of a `bash -c` argument. Bash builds for Windows truncate a quoted command line past about 8 KB and split unquoted ones at newlines, so the script file carries the command instead; before this, the task inherited the `cmd` runner and handed `/d /s /c` to bash, so it could not start at all. The runner script is restored on adoption and swept when the task settles.
 - **Changelog:** the package now ships this file so pi 1.5+ shows what changed under "Extension Updates" after a `pi update --extensions` or npm update.
 
+### Docs
+
+- **Upstream resync to `v2.6.12`:** [FORK-CHANGES.md](FORK-CHANGES.md) now tracks upstream through `e9d24fe`. The four commits after `v2.6.10` are Claude/Anthropic attribution fixes (a subsystem this fork does not ship) plus release bumps; the open pull requests were reviewed too, and only PR #54's pid-reuse guard transfers, recorded under "Known limits". No source changes.
+
 ### Fixed
 
 - **Windows kills no longer fail on an already-exited descendant.** `taskkill /T /F` exits non-zero when a child process disappeared between its tree enumeration and the termination round, even though the whole remaining tree — target included — was terminated. The recorded outcome now checks the target pid instead of trusting that exit code, so a stop no longer reports "Descendant processes may have leaked" for a successfully killed tree.

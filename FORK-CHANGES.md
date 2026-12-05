@@ -7,8 +7,8 @@ This package is a **KISS fork** of
 
 - **Fork base**: upstream `v2.6.9`, commit `4aceb55`.
   The first commit of this repo (`990d60a`, "Import pi-background-tasks 2.6.9 as the fork base") is byte-identical to that upstream commit.
-- **Upstream at last comparison** (2026-10-17): `v2.6.10`, commit `799182f`.
-- **Commits in upstream after the fork base**: 4 — see "Upstream since the fork base" below. None are adopted.
+- **Upstream at last comparison** (2026-12-05): `v2.6.12`, commit `e9d24fe`.
+- **Commits in upstream after the fork base**: 8 — see "Upstream since the fork base" below. None are adopted.
 
 ## Divergence summary
 
@@ -53,9 +53,11 @@ Relative to the 2.6.9 source, the fork changes **69 files (34,235 lines removed,
 - **Pi 1.3 → 1.8 audit (2026-12-05)** — the parts of pi 1.4–1.8 that could apply here were reviewed and, except for the Windows bash transport above, do not: `render()` returning cached `readonly string[]` (this UI builds its own arrays and has no `Container`), pi-schema argument validation (every tool schema is plain JSON Schema and `typebox` is imported from the package root), `keyHint()`/`keyText()` (the overlay matches its own raw keys and renders no keybinding hints), `blocked`/`blockedKind` (the manager is an overlay, which ignores them), `pi.appendUsage()` and the `getShellConfig()` transport change (this extension resolves its own shell policy and cannot pass an environment block through WMI `Win32_Process.Create`).
 - **biome** lint/format + `tsconfig.json` for `tsc --noEmit`.
 
-## Upstream since the fork base (2.6.9 → 2.6.10)
+## Upstream since the fork base (2.6.9 → 2.6.12)
 
-Checked 2026-10-17. All 4 commits are about one new subsystem, **host-api**: an optional EventBus API (request / response / changed channels, leases, cursors, `~1.8k` lines of code plus docs and tests) for **native front ends** (desktop or mobile job panels). Its own docs state it does **not** change the TUI, the registered tools/commands, the dock, notifications or wake-up behavior.
+### 2.6.9 → 2.6.10 (checked 2026-10-17)
+
+All 4 commits are about one new subsystem, **host-api**: an optional EventBus API (request / response / changed channels, leases, cursors, `~1.8k` lines of code plus docs and tests) for **native front ends** (desktop or mobile job panels). Its own docs state it does **not** change the TUI, the registered tools/commands, the dock, notifications or wake-up behavior.
 
 **Not adopted** — it targets a surface this fork does not ship, and its size/complexity contradict the KISS design.
 
@@ -65,6 +67,37 @@ Checked 2026-10-17. All 4 commits are about one new subsystem, **host-api**: an 
 | `1857b3c` | test(host-api): freeze background UI contract and terminal guard                 | No                                          |
 | `9923a95` | test(host-api): correct passing group count label                                | No                                          |
 | `799182f` | chore(release): bump version to 2.6.10                                           | n/a (this fork uses its own 0.x versioning) |
+
+### 2.6.10 → 2.6.12 (checked 2026-12-05, `main` = `e9d24fe`)
+
+4 commits, 13 files, all inside the **Claude/Anthropic impersonation** subsystem this fork deleted (`src/core/anthropic-attribution.ts`, its docs and its unit test): a Claude Code model policy for `claude-fable-5-2`, advertising Claude Code 2.1.303 for subscription attribution, and the two release bumps.
+
+**Not adopted** — the subsystem does not exist here. Nothing else changed: no touch to `registry`, `common`, `shell-policy`, `detached-spawn`, the UI or the docs this fork keeps, and upstream peer ranges still stop at `^0.84.0`, so this fork remains ahead on pi 1.x support.
+
+| Commit    | What it is                                                      | Adopted                                     |
+| --------- | --------------------------------------------------------------- | ------------------------------------------- |
+| `252dd3e` | fix(anthropic): Claude Code model policy for `claude-fable-5-2` | No (subsystem removed)                      |
+| `11dce47` | chore(release): bump version to 2.6.11                          | n/a (this fork uses its own 0.x versioning) |
+| `7e0d6c9` | fix(anthropic): advertise Claude Code 2.1.303 for attribution   | No (subsystem removed)                      |
+| `e9d24fe` | chore(release): bump version to 2.6.12                          | n/a (this fork uses its own 0.x versioning) |
+
+### Open pull requests (checked 2026-12-05)
+
+| PR         | What it is                                         | Applies                                                                                                                                                                                                                                                                           |
+| ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [#55][p55] | Size the task dock panel to the overlay row budget | No — the dock is not in this fork                                                                                                                                                                                                                                                 |
+| [#54][p54] | Adopt a running task whose owning process died     | Not as a patch: it targets upstream's `surviveReload`/`reloadSurvival` handoff, which this fork replaced with unconditional adoption. One idea transfers — its **pid-reuse guard** (compare the process age with the record age before trusting a pid); see "Known limits" below. |
+| [#50][p50] | Dock colors configurable through `settings.json`   | No — the dock is not in this fork                                                                                                                                                                                                                                                 |
+| [#49][p49] | Delegate tokenizer calibration for `bg_delegate`   | No — the delegate subsystem is not in this fork                                                                                                                                                                                                                                   |
+
+[p55]: https://github.com/ismailsaleekh/pi-background-tasks/pull/55
+[p54]: https://github.com/ismailsaleekh/pi-background-tasks/pull/54
+[p50]: https://github.com/ismailsaleekh/pi-background-tasks/pull/50
+[p49]: https://github.com/ismailsaleekh/pi-background-tasks/pull/49
+
+### Known limits inherited from the pid-only design
+
+Liveness is a pid (POSIX: a process-group id) probe without a process-creation check, so a recycled pid between crashes could make a dead record look alive (a phantom "running" task) or, worse, aim a kill at an unrelated process. Adoption closes records whose process is gone, and the POSIX kill path releases signal authority once the group is observed gone, but neither can tell a recycled id from the original. Upstream's open PR [#54][p54] guards its own adoption with `ps -o etime=` and a 60 s tolerance; the same guard could be added here if the tradeoff (a `ps` dependency on POSIX, nothing on Windows) is worth it.
 
 ## Re-checking the divergence
 
