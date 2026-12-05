@@ -1346,6 +1346,17 @@ export class BackgroundTaskRegistry {
       );
       return undefined;
     }
+    // `taskkill /T /F` also exits non-zero when a descendant exited between its
+    // enumeration and termination ("no running instance of the task"), even
+    // though every process it could still find — including the target — was
+    // terminated. The target pid is the authority, not taskkill's exit code.
+    if (!this.probeProcessAlive(task)) {
+      this.recordWindowsTaskkillNotice(
+        task,
+        `taskkill exited non-zero for pid ${String(pid)} but the target process is gone (${detail}); treating as a terminated tree`,
+      );
+      return undefined;
+    }
     return this.makeWindowsForceFailure(task, pid, detail);
   }
 
