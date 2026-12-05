@@ -28,6 +28,7 @@
     "src/",
     "README.md",
     "FORK-CHANGES.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -38,7 +39,8 @@
   "pi": {
     "extensions": [
       "./src/extension.ts"
-    ]
+    ],
+    "changelogPath": "CHANGELOG.md"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",
