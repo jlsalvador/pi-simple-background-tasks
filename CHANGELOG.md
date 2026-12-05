@@ -10,7 +10,7 @@
 
 ### Docs
 
-- **Upstream resync to `v2.6.12`:** [FORK-CHANGES.md](FORK-CHANGES.md) now tracks upstream through `e9d24fe`. The four commits after `v2.6.10` are Claude/Anthropic attribution fixes (a subsystem this fork does not ship) plus release bumps; the open pull requests were reviewed too, and only PR #54's pid-reuse guard transfers, recorded under "Known limits". No source changes.
+- **Upstream resync to `v2.6.12`:** [FORK-CHANGES.md](FORK-CHANGES.md) now tracks upstream through `e9d24fe`. The four commits after `v2.6.10` are Claude/Anthropic attribution fixes (a subsystem this fork does not ship) plus release bumps, so there is nothing to merge. The document also states the rule now applied: only merged upstream commits are candidates, and open pull requests are reviewed for context but never applied (PR #54's pid-reuse guard stays under "Known limits" until it merges). No source changes.
 
 ### Fixed
 

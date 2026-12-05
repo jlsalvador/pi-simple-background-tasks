@@ -83,12 +83,14 @@ All 4 commits are about one new subsystem, **host-api**: an optional EventBus AP
 
 ### Open pull requests (checked 2026-12-05)
 
-| PR         | What it is                                         | Applies                                                                                                                                                                                                                                                                           |
-| ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [#55][p55] | Size the task dock panel to the overlay row budget | No — the dock is not in this fork                                                                                                                                                                                                                                                 |
-| [#54][p54] | Adopt a running task whose owning process died     | Not as a patch: it targets upstream's `surviveReload`/`reloadSurvival` handoff, which this fork replaced with unconditional adoption. One idea transfers — its **pid-reuse guard** (compare the process age with the record age before trusting a pid); see "Known limits" below. |
-| [#50][p50] | Dock colors configurable through `settings.json`   | No — the dock is not in this fork                                                                                                                                                                                                                                                 |
-| [#49][p49] | Delegate tokenizer calibration for `bg_delegate`   | No — the delegate subsystem is not in this fork                                                                                                                                                                                                                                   |
+**Policy: only merged upstream commits are candidates.** Open pull requests are reviewed for context, never applied here: unmerged proposals can change or be rejected, and this fork does not carry code that the official project has not accepted.
+
+| PR         | What it is                                         | Applies                                                                                                                                                                                                                              |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [#55][p55] | Size the task dock panel to the overlay row budget | No — unmerged, and the dock is not in this fork                                                                                                                                                                                      |
+| [#54][p54] | Adopt a running task whose owning process died     | No — unmerged. It also targets upstream's `surviveReload`/`reloadSurvival` handoff, which this fork replaced with unconditional adoption. Its pid-reuse guard is tracked in "Known limits" below so it can be reviewed if it merges. |
+| [#50][p50] | Dock colors configurable through `settings.json`   | No — unmerged, and the dock is not in this fork                                                                                                                                                                                      |
+| [#49][p49] | Delegate tokenizer calibration for `bg_delegate`   | No — unmerged, and the delegate subsystem is not in this fork                                                                                                                                                                        |
 
 [p55]: https://github.com/ismailsaleekh/pi-background-tasks/pull/55
 [p54]: https://github.com/ismailsaleekh/pi-background-tasks/pull/54
@@ -97,7 +99,9 @@ All 4 commits are about one new subsystem, **host-api**: an optional EventBus AP
 
 ### Known limits inherited from the pid-only design
 
-Liveness is a pid (POSIX: a process-group id) probe without a process-creation check, so a recycled pid between crashes could make a dead record look alive (a phantom "running" task) or, worse, aim a kill at an unrelated process. Adoption closes records whose process is gone, and the POSIX kill path releases signal authority once the group is observed gone, but neither can tell a recycled id from the original. Upstream's open PR [#54][p54] guards its own adoption with `ps -o etime=` and a 60 s tolerance; the same guard could be added here if the tradeoff (a `ps` dependency on POSIX, nothing on Windows) is worth it.
+Liveness is a pid (POSIX: a process-group id) probe without a process-creation check, so a recycled pid between crashes could make a dead record look alive (a phantom "running" task) or, worse, aim a kill at an unrelated process. Adoption closes records whose process is gone, and the POSIX kill path releases signal authority once the group is observed gone, but neither can tell a recycled id from the original.
+
+Upstream's open PR [#54][p54] proposes a guard for exactly this (`ps -o etime=` compared with the record's age, 60 s tolerance). It is **not** adopted while it stays unmerged, per the policy above; it becomes a candidate for review if upstream merges it.
 
 ## Re-checking the divergence
 
