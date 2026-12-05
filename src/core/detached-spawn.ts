@@ -30,6 +30,7 @@ import { createProcessViaWmi } from './windows-wmi-spawn.ts';
 
 export const EXIT_MARKER_SUFFIX = '.exit';
 export const RUNNER_SCRIPT_SUFFIX = '.runner.cmd';
+export const BASH_RUNNER_SCRIPT_SUFFIX = '.runner.sh';
 
 export type DetachedWrapMode = 'posix' | 'cmd' | 'none';
 
@@ -68,8 +69,13 @@ export function exitMarkerPath(taskDirAbs: string, id: string): string {
   return join(taskDirAbs, `${id}${EXIT_MARKER_SUFFIX}`);
 }
 
-export function runnerScriptPath(taskDirAbs: string, id: string): string {
-  return join(taskDirAbs, `${id}${RUNNER_SCRIPT_SUFFIX}`);
+export function runnerScriptPath(
+  taskDirAbs: string,
+  id: string,
+  dialect: 'cmd' | 'bash' = 'cmd',
+): string {
+  const suffix = dialect === 'bash' ? BASH_RUNNER_SCRIPT_SUFFIX : RUNNER_SCRIPT_SUFFIX;
+  return join(taskDirAbs, `${id}${suffix}`);
 }
 
 /**
@@ -84,6 +90,27 @@ export function buildPosixWrappedCommand(command: string, exitMarkerFile: string
     `printf '%s\\n' "$bgCode" > ${shellQuote(exitMarkerFile)};`,
     'exit "$bgCode"',
   ].join(' ');
+}
+
+/**
+ * Windows bash runner script: the same wrapped command as POSIX, written to a
+ * file instead of passed as a `-c` argument. Bash builds for Windows read their
+ * command line through the Cygwin runtime, which truncates a quoted argument
+ * after about 8 KB and splits unquoted ones at newlines, so the command travels
+ * in this file. The file is written with LF endings: a CR would become part of
+ * the last command of each line.
+ */
+export function buildBashRunnerScript(command: string, exitMarkerFile: string): string {
+  return `${buildPosixWrappedCommand(command, exitMarkerFile)}\n`;
+}
+
+/**
+ * The bash executable is a Windows program, so paths handed to it use forward
+ * slashes: drive-letter paths such as `C:/Users/me/task.runner.sh` are valid for
+ * Git Bash, MSYS2 and Cygwin, while backslash paths are not.
+ */
+export function toBashPath(windowsPath: string): string {
+  return windowsPath.replace(/\\/g, '/');
 }
 
 /**
@@ -178,9 +205,22 @@ async function spawnWindowsDetachedTask(
       `${quoteWinArg(options.policy.executable)} ${args.join(' ')}`,
       outputAbsPath,
     );
+  } else if (options.policy.dialect === 'bash') {
+    // Windows bash: the runner is a POSIX script file (the command line itself
+    // would be truncated by the Cygwin runtime past ~8 KB) invoked through the
+    // bash executable; the wrapper records the exit code in the marker.
+    runnerScriptFile = runnerScriptPath(taskDirAbs, id, 'bash');
+    await writeFileFsynced(
+      runnerScriptFile,
+      buildBashRunnerScript(options.command, toBashPath(exitMarkerFile)),
+    );
+    commandLine = buildWindowsWmiCommandLine(
+      `${quoteWinArg(options.policy.executable)} -- ${quoteWinArg(toBashPath(runnerScriptFile))}`,
+      outputAbsPath,
+    );
   } else {
-    // 'cmd' (and defensively any wrapped dialect): the runner file carries the
-    // user command plus the exit-marker epilogue.
+    // 'cmd': the runner file carries the user command plus the exit-marker
+    // epilogue.
     runnerScriptFile = runnerScriptPath(taskDirAbs, id);
     await writeFileFsynced(
       runnerScriptFile,

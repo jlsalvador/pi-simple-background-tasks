@@ -1,7 +1,11 @@
 import { readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TERMINAL_TASK_STATUS_VALUES } from './common.ts';
-import { EXIT_MARKER_SUFFIX, RUNNER_SCRIPT_SUFFIX } from './detached-spawn.ts';
+import {
+  BASH_RUNNER_SCRIPT_SUFFIX,
+  EXIT_MARKER_SUFFIX,
+  RUNNER_SCRIPT_SUFFIX,
+} from './detached-spawn.ts';
 
 export type CleanupScope = 'one' | 'session' | 'all';
 
@@ -65,6 +69,7 @@ async function deleteTaskFiles(runDir: string, id: string): Promise<void> {
   // terminal, and they keep the run dir from ever becoming prunable.
   await rm(join(runDir, `${id}${EXIT_MARKER_SUFFIX}`), { force: true });
   await rm(join(runDir, `${id}${RUNNER_SCRIPT_SUFFIX}`), { force: true });
+  await rm(join(runDir, `${id}${BASH_RUNNER_SCRIPT_SUFFIX}`), { force: true });
 }
 
 async function removeEmptyRunDir(runDir: string): Promise<void> {

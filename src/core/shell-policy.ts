@@ -32,6 +32,7 @@ export interface ShellPolicyInitializationOptions {
 }
 
 function displayedArgs(policy: ShellPolicySnapshot): string[] {
+  if (policy.commandTransport === 'script') return ['<wrapper-script>'];
   return [...policy.argvPrefix, policy.dialect === 'cmd' ? '"<command>"' : '<command>'];
 }
 
@@ -55,7 +56,9 @@ export function shellPolicyGuidance(policy: ShellPolicySnapshot): string {
     );
   } else if (policy.dialect === 'bash') {
     lines.push(
-      'Generate Bash syntax for bg_run and /bg. Commands use Bash -c, never -lc, so login-shell startup files are not loaded implicitly.',
+      policy.commandTransport === 'script'
+        ? 'Generate Bash syntax for bg_run and /bg. The command runs from a wrapper script (never -lc), so it is not truncated by the Windows shell command line.'
+        : 'Generate Bash syntax for bg_run and /bg. Commands use Bash -c, never -lc, so login-shell startup files are not loaded implicitly.',
     );
   } else if (policy.dialect === 'posix') {
     lines.push(

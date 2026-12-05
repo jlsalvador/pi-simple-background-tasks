@@ -361,16 +361,22 @@ export type ShellDialect = 'cmd' | 'posix' | 'user-non-posix';
 export type ShellPolicyDialect = ShellDialect | 'bash';
 export type ShellPolicyName = 'inherit' | 'bash' | 'sh' | 'cmd';
 
+/** How the command reaches the shell: appended to argv, or carried by a wrapper script file. */
+export type ShellCommandTransport = 'argv' | 'script';
+
 /** Non-secret launch facts persisted for ordinary shell tasks. */
 export interface ShellPolicySnapshot {
   readonly policy: ShellPolicyName;
   readonly executable: string;
   readonly argvPrefix: readonly string[];
   readonly dialect: ShellPolicyDialect;
+  /** Absent in records written before this field existed; that means `argv`. */
+  readonly commandTransport?: ShellCommandTransport | undefined;
 }
 
 /** One immutable shell selection shared by guidance and every ordinary spawn in an activation. */
 export interface ResolvedShellPolicy extends ShellPolicySnapshot {
+  readonly commandTransport: ShellCommandTransport;
   readonly supportsPosixFunctionWrapper: boolean;
   readonly windowsVerbatimArguments: boolean;
 }
@@ -431,6 +437,7 @@ export function shellPolicySnapshot(policy: ResolvedShellPolicy): ShellPolicySna
     executable: policy.executable,
     argvPrefix: Object.freeze([...policy.argvPrefix]),
     dialect: policy.dialect,
+    commandTransport: policy.commandTransport,
   });
 }
 
@@ -560,6 +567,7 @@ export function resolveShellPolicy(
         executable: comSpec && comSpec.length > 0 ? comSpec : 'cmd.exe',
         argvPrefix: ['/d', '/s', '/c'],
         dialect: 'cmd',
+        commandTransport: 'argv',
         supportsPosixFunctionWrapper: false,
         windowsVerbatimArguments: true,
       });
@@ -578,6 +586,7 @@ export function resolveShellPolicy(
         executable: explicitPath ?? (comSpec && comSpec.length > 0 ? comSpec : 'cmd.exe'),
         argvPrefix: ['/d', '/s', '/c'],
         dialect: 'cmd',
+        commandTransport: 'argv',
         supportsPosixFunctionWrapper: false,
         windowsVerbatimArguments: true,
       });
@@ -585,8 +594,13 @@ export function resolveShellPolicy(
     return freezeShellPolicy({
       policy: 'bash',
       executable: explicitPath ?? resolveWindowsBash(env),
-      argvPrefix: ['-c'],
+      // Bash builds for Windows (Git Bash, MSYS2, Cygwin) parse their command
+      // line through the Cygwin runtime, which truncates a quoted -c argument
+      // after about 8 KB and splits unquoted ones at newlines. The command
+      // therefore travels in a wrapper script file, which has no such limit.
+      argvPrefix: [],
       dialect: 'bash',
+      commandTransport: 'script',
       supportsPosixFunctionWrapper: true,
       windowsVerbatimArguments: false,
     });
@@ -617,6 +631,7 @@ export function resolveShellPolicy(
       executable,
       argvPrefix: ['-c'],
       dialect,
+      commandTransport: 'argv',
       supportsPosixFunctionWrapper: dialect === 'bash' || dialect === 'posix',
       windowsVerbatimArguments: false,
     });
@@ -631,6 +646,7 @@ export function resolveShellPolicy(
     executable,
     argvPrefix: ['-c'],
     dialect: policy === 'bash' ? 'bash' : 'posix',
+    commandTransport: 'argv',
     supportsPosixFunctionWrapper: true,
     windowsVerbatimArguments: false,
   });

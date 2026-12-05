@@ -714,7 +714,9 @@ export class BackgroundTaskRegistry {
       exitMarkerAbsPath: exitMarkerPath(runDir, id),
       exitMarkerTrusted,
       runnerScriptFile:
-        dialect === 'cmd' && record.status === 'running' ? runnerScriptPath(runDir, id) : undefined,
+        record.status === 'running' && (dialect === 'cmd' || dialect === 'bash')
+          ? runnerScriptPath(runDir, id, dialect)
+          : undefined,
       // Adopted records fight no in-flight spawn: never in the launching window.
       launched: true,
       waiters: [],
