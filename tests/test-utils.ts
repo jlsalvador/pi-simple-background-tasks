@@ -109,7 +109,8 @@ export function runSpawner(
   aPid: number;
   bPid: number;
 } {
-  // On Windows a bare npx/tsx spawn cannot resolve .cmd shims: go through cmd.
+  // Same runner and transform flags as `npm test`, so the spawner needs no
+  // test-runner dependency (and no network to fetch one).
   const spawnerEnv = {
     ...process.env,
     BG_TEST_DIR: tasksDir,

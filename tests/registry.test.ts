@@ -23,11 +23,26 @@ import {
   makeRegistry,
   pidAlive,
   runSpawner,
+  sleep,
   sleeperCommand,
 } from './test-utils.ts';
 
 const dir = join(mkdtempSync(join(tmpdir(), 'bg-registry-tests-')), 'tasks');
 const ctx = { cwd: dir, sessionId: 'bg-test' };
+
+/**
+ * Run-dir pruning is best-effort by design (Windows keeps a deleted file
+ * visible while a dying process still holds it open), so a cleanup assertion
+ * waits for the directory to drain instead of sampling it once.
+ */
+async function waitForEmptyTasksDir(tasksDir: string, timeoutMs = 10_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (readdirSync(tasksDir).length === 0) return true;
+    if (Date.now() > deadline) return false;
+    await sleep(100);
+  }
+}
 
 test('shell policy resolves for this platform', () => {
   const policy = resolveShellPolicy();
@@ -156,11 +171,14 @@ test('detachment across a real parent exit, then adoption, external kill and del
   // (.exit marker, runner script): no file survives, run dirs are pruned.
   const summary = await registry.cleanupFinishedTasks('all');
   assert.ok(summary.deleted.length >= 2, JSON.stringify(summary));
-  assert.equal(readdirSync(dir).length, 0, 'run dirs survived cleanup');
+  assert.ok(await waitForEmptyTasksDir(dir), 'run dirs survived cleanup');
 });
 
 test('cleanup prunes the run dir and the next startTask recreates it', async () => {
-  const { registry } = makeRegistry(dir);
+  // Own tasks dir: the assertion below counts the tasks this test deleted, and
+  // earlier tests in this file share `dir`.
+  const ownDir = join(mkdtempSync(join(tmpdir(), 'bg-cleanup-tests-')), 'tasks');
+  const { registry } = makeRegistry(ownDir);
   const command = IS_WIN ? 'echo post-prune& exit 0' : 'sh -c "echo post-prune; exit 0"';
   const first = await registry.startTask(ctx, command);
   const firstSnapshot = await awaitSettled(registry, first);
@@ -170,7 +188,7 @@ test('cleanup prunes the run dir and the next startTask recreates it', async () 
   // leaves the registry's cached runtimeDir pointing at a deleted path.
   const summary = await registry.cleanupFinishedTasks('all');
   assert.equal(summary.deleted.length, 1, JSON.stringify(summary));
-  assert.equal(readdirSync(dir).length, 0, 'run dirs survived cleanup');
+  assert.ok(await waitForEmptyTasksDir(ownDir), 'run dirs survived cleanup');
 
   // Regression: startTask must recreate the pruned run dir instead of
   // failing ENOENT on the metadata temp file.
