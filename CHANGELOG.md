@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-06
+
 ### Changed
 
 - **Dependencies:** `@earendil-works/pi-*` 1.8.0 (was 1.3.0), `@biomejs/biome` 2.6.10, `typebox` 1.4.8 and `@types/node` 26.6.11, all via `ncu -u`; `biome.json` migrated to the 2.6 schema and the Markdown tables reformatted. Nothing in the extension needed a pi 1.4–1.8 API change; the audit is recorded in [FORK-CHANGES.md](FORK-CHANGES.md).
